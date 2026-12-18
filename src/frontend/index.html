@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FireWatch AI — Hệ Thống Giám Sát Khói Lửa</title>
+    <meta name="description" content="Hệ thống phát hiện khói lửa thời gian thực sử dụng AI YOLOv11 ONNX, tích hợp cảnh báo Telegram.">
+    <meta name="theme-color" content="#0F172A">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔥</text></svg>">
+
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <!-- ═══════════ AMBIENT BACKGROUND ═══════════ -->
+    <div class="ambient-bg" aria-hidden="true">
+        <div class="ambient-orb orb-1"></div>
+        <div class="ambient-orb orb-2"></div>
+        <div class="ambient-orb orb-3"></div>
+    </div>
+
+    <!-- ═══════════ APP SHELL ═══════════ -->
+    <div class="app-shell">
+
+        <!-- ── SIDEBAR ── -->
+        <aside class="sidebar" id="sidebar" role="navigation" aria-label="Menu chính">
+            <!-- Brand -->
+            <div class="sidebar-brand">
+                <div class="brand-logo" aria-hidden="true">
+                    <span class="material-symbols-outlined">local_fire_department</span>
+                </div>
+                <div class="brand-info">
+                    <div class="brand-name">FireWatch <span>AI</span></div>
+                    <div class="brand-ver">YOLOv11</div>
+                </div>
+            </div>
+
+            <!-- Nav Links -->
+            <nav class="sidebar-nav" role="tablist" aria-label="Điều hướng trang">
+                <a class="nav-item" data-page="dashboard" role="tab" aria-selected="false" tabindex="0">
+                    <span class="material-symbols-outlined">dashboard</span>
+                    <span class="nav-label">Dashboard</span>
+                </a>
+                <a class="nav-item" data-page="monitor" role="tab" aria-selected="false" tabindex="0">
+                    <span class="material-symbols-outlined">videocam</span>
+                    <span class="nav-label">Giám Sát</span>
+                    <span class="nav-badge live-badge hidden" id="navLiveBadge">LIVE</span>
+                </a>
+                <a class="nav-item" data-page="history" role="tab" aria-selected="false" tabindex="0">
+                    <span class="material-symbols-outlined">history</span>
+                    <span class="nav-label">Lịch Sử</span>
+                    <span class="nav-badge count-badge hidden" id="navAlertCount"></span>
+                </a>
+
+                <div class="nav-divider"></div>
+                <a class="nav-item" data-page="settings" role="tab" aria-selected="false" tabindex="0">
+                    <span class="material-symbols-outlined">settings</span>
+                    <span class="nav-label">Cài Đặt</span>
+                </a>
+            </nav>
+
+            <!-- Sidebar Footer -->
+            <div class="sidebar-footer">
+                <div class="sys-status">
+                    <span class="status-dot" id="sysStatusDot"></span>
+                    <span class="status-text" id="sysStatusText">Đang kết nối...</span>
+                </div>
+                <div class="hw-badge" id="hwBadge">
+                    <span class="material-symbols-outlined">memory</span>
+                    <span id="hwText">Loading...</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ── MAIN CONTENT ── -->
+        <div class="main-content" id="mainContent">
+
+            <!-- ═══ PAGE: DASHBOARD ═══ -->
+            <div class="page" id="pageDashboard" data-page="dashboard">
+                <!-- Page Header -->
+                <div class="page-header">
+                    <div class="page-title-wrap">
+                        <span class="material-symbols-outlined page-icon">dashboard</span>
+                        <div>
+                            <h1 class="page-title">Dashboard</h1>
+                            <p class="page-subtitle">Tổng quan hệ thống giám sát khói lửa</p>
+                        </div>
+                    </div>
+                    <div class="page-actions">
+                        <div class="live-clock" id="liveClock">--:--:--</div>
+                        <button class="btn-icon" id="btnRefreshDash" title="Làm mới dữ liệu" aria-label="Làm mới">
+                            <span class="material-symbols-outlined">refresh</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Thông Tin Đồ Án Tốt Nghiệp -->
+                <div class="thesis-banner" aria-label="Thông tin đồ án tốt nghiệp">
+                    <div class="thesis-logo-wrap">
+                        <img class="thesis-logo" src="/assets/Logo%20-%20BDU.png" alt="Logo Trường Đại Học Bình Dương" loading="eager">
+                    </div>
+                    <div class="thesis-info">
+                        <div class="thesis-kicker">Đồ Án Tốt Nghiệp</div>
+                        <div class="thesis-title">Xây dựng hệ thống phát hiện khói lửa nhằm giám sát an toàn thời gian thực bằng thị giác máy tính</div>
+                        <div class="thesis-meta">
+                            <span class="thesis-meta-item">
+                                <span class="material-symbols-outlined">person</span>
+                                <span>SVTH: <strong>Nghiêm Trung Hiếu - 22050017</strong></span>
+                            </span>
+                            <span class="thesis-meta-sep" aria-hidden="true">•</span>
+                            <span class="thesis-meta-item">
+                                <span class="material-symbols-outlined">school</span>
+                                <span>GVHD: <strong>ThS. Huỳnh Quang Đức</strong></span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Period Filter Bar -->
+                <div class="dash-filter-bar">
+                    <div class="dash-filter-label">
+                        <span class="material-symbols-outlined">calendar_month</span>
+                        <span>Lọc theo:</span>
+                    </div>
+                    <div class="dash-period-btns">
+                        <button class="dash-period active" data-period="current_month">Tháng Này</button>
+                        <button class="dash-period" data-period="prev_month">Tháng Trước</button>
+                        <button class="dash-period" data-period="current_year">Năm Nay</button>
+                        <button class="dash-period" data-period="all_time">Từ Trước Tới Nay</button>
+                        <button class="dash-period" data-period="custom_month">Tùy Chỉnh</button>
+                    </div>
+                    <div class="dash-month-picker" id="dashMonthPicker" style="display:none">
+                        <input type="month" id="dashMonthInput" class="dash-date-input" />
+                    </div>
+                    <div class="dash-period-label" id="dashPeriodLabel"></div>
+                </div>
+
+                <!-- KPI Cards — 3 cards: Cảnh Báo, Lửa, Khói -->
+                <div class="kpi-grid kpi-grid-3">
+                    <!-- Tổng Cảnh Báo -->
+                    <div class="kpi-card kpi-alerts" id="kpiAlertsCard">
+                        <div class="kpi-icon">
+                            <span class="material-symbols-outlined">notifications_active</span>
+                        </div>
+                        <div class="kpi-body">
+                            <div class="kpi-val" id="kpiAlertsTotal">0</div>
+                            <div class="kpi-label">Tổng Cảnh Báo</div>
+                            <div class="kpi-sub" id="kpiAlertsSub">30 ngày gần nhất</div>
+                        </div>
+                        <div class="kpi-trend" id="kpiAlertsTrend"></div>
+                    </div>
+                    <!-- Cảnh Báo Lửa -->
+                    <div class="kpi-card kpi-fire" id="kpiFireCard">
+                        <div class="kpi-icon">
+                            <span class="material-symbols-outlined">local_fire_department</span>
+                        </div>
+                        <div class="kpi-body">
+                            <div class="kpi-val" id="kpiFireTotal">0</div>
+                            <div class="kpi-label">Cảnh Báo Lửa</div>
+                            <div class="kpi-sub" id="kpiFireSub">Fire & Fire+Smoke</div>
+                        </div>
+                        <div class="kpi-trend" id="kpiFireTrend"></div>
+                    </div>
+                    <!-- Cảnh Báo Khói -->
+                    <div class="kpi-card kpi-smoke" id="kpiSmokeCard">
+                        <div class="kpi-icon">
+                            <span class="material-symbols-outlined">cloud</span>
+                        </div>
+                        <div class="kpi-body">
+                            <div class="kpi-val" id="kpiSmokeTotal">0</div>
+                            <div class="kpi-label">Cảnh Báo Khói</div>
+                            <div class="kpi-sub" id="kpiSmokeSub">Smoke only</div>
+                        </div>
+                        <div class="kpi-trend" id="kpiSmokeTrend"></div>
+                    </div>
+                </div>
+
+                <!-- Row 2: Xu Hướng Theo Tháng + Phân Bố Hôm Nay -->
+                <div class="charts-grid dash-row-2">
+                    <!-- Monthly Trend Line Chart -->
+                    <div class="chart-card chart-wide">
+                        <div class="chart-header">
+                            <div class="chart-title">
+                                <span class="material-symbols-outlined">show_chart</span>
+                                <span>Xu Hướng Cảnh Báo Theo Tháng</span>
+                            </div>
+                            <div class="chart-sub" id="dashMonthlyYear"></div>
+                        </div>
+                        <div class="chart-body">
+                            <canvas id="chartMonthly" aria-label="Biểu đồ cảnh báo theo tháng" role="img"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Phân Bố Theo Giờ (Tháng) -->
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <div class="chart-title">
+                                <span class="material-symbols-outlined">schedule</span>
+                                <span id="dashHourChartTitle">Phân Bố Theo Giờ (Tháng)</span>
+                            </div>
+                            <div class="chart-sub" id="dashTodayDate"></div>
+                        </div>
+                        <div class="chart-body">
+                            <canvas id="chartDaily" aria-label="Phân bố cảnh báo theo giờ trong tháng" role="img"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 3: Phân Loại Mức Độ + Tổng Quan Tháng + Cảnh Báo Gần Đây -->
+                <div class="charts-grid dash-row-3">
+                    <!-- Severity Donut (moved down) -->
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <div class="chart-title">
+                                <span class="material-symbols-outlined">donut_large</span>
+                                <span>Phân Loại Mức Độ</span>
+                            </div>
+                        </div>
+                        <div class="chart-body chart-body-donut">
+                            <div class="donut-canvas-wrap">
+                                <canvas id="chartSeverity" aria-label="Phân loại mức độ cảnh báo" role="img"></canvas>
+                                <div class="donut-center-text" id="donutCenterTotal"></div>
+                            </div>
+                            <div class="donut-legend" id="donutLegend"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tổng Quan Tháng Này (info-card style) -->
+                    <div class="info-card dash-monthly-card">
+                        <div class="info-card-header">
+                            <span class="material-symbols-outlined">calendar_month</span>
+                            <span id="dashMonthCardTitle">Tổng Quan Tháng Này</span>
+                            <span class="info-date" id="dashMonthName"></span>
+                        </div>
+                        <div class="info-rows">
+                            <!-- Row 1: Cảnh báo tháng này — label trên, value dưới, căn giữa -->
+                            <div class="info-row monthly-row-main">
+                                <span class="monthly-label">Cảnh Báo Tháng Này</span>
+                                <div class="monthly-value-wrap">
+                                    <div style="display:flex;align-items:baseline;justify-content:center;gap:.5rem">
+                                        <span id="dashMonthTotal" class="monthly-total-num">0</span>
+                                        <span id="dashMonthBadge" class="monthly-badge-text"></span>
+                                    </div>
+                                    <div id="dashMonthDelta" class="monthly-delta-text"></div>
+                                </div>
+                            </div>
+                            <!-- Row 2: Giờ cao điểm — label trên, value dưới, căn giữa -->
+                            <div class="info-row monthly-row-main">
+                                <span class="monthly-label">Giờ Cao Điểm (Tháng)</span>
+                                <span class="monthly-peak-val" id="dashMonthPeak">—</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cảnh Báo Gần Đây -->
+                    <div class="chart-card recent-alerts-card">
+                        <div class="chart-header">
+                            <div class="chart-title">
+                                <span class="material-symbols-outlined">notifications_active</span>
+                                <span>Cảnh Báo Gần Đây</span>
+                            </div>
+                            <button class="btn-text" onclick="App.navigate('history')">Xem tất cả →</button>
+                        </div>
+                        <div class="recent-alerts-list" id="recentAlertsList">
+                            <div class="empty-state-sm">
+                                <span class="material-symbols-outlined">notifications_none</span>
+                                <span>Chưa có cảnh báo</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══ PAGE: MONITOR ═══ -->
+            <div class="page" id="pageMonitor" data-page="monitor">
+                <div class="page-header">
+                    <div class="page-title-wrap">
+                        <span class="material-symbols-outlined page-icon">videocam</span>
+                        <div>
+                            <h1 class="page-title">Giám Sát Thời Gian Thực</h1>
+                            <p class="page-subtitle" id="monitorSubtitle">Chọn nguồn để bắt đầu</p>
+                        </div>
+                    </div>
+                    <div class="page-actions">
+                        <span class="m-badge fps-badge">
+                            <span class="material-symbols-outlined">speed</span>
+                            <span id="fpsText">0 FPS</span>
+                        </span>
+                        <div class="live-clock" id="monitorClock">--:--:--</div>
+                        <span class="m-badge rec-badge hidden" id="recBadge">
+                            <span class="rec-dot"></span>
+                            <span>REC</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Monitor Layout -->
+                <div class="monitor-layout">
+                    <!-- Video Feed -->
+                    <div class="monitor-panel" id="monitorPanel">
+                        <!-- Idle state -->
+                        <div class="idle-state" id="idleState">
+                            <div class="idle-icon">
+                                <span class="material-symbols-outlined">linked_camera</span>
+                            </div>
+                            <h2>Chưa có nguồn dữ liệu</h2>
+                            <p>Chọn <strong>Video</strong> hoặc <strong>Camera</strong> để bắt đầu giám sát</p>
+                            <div class="idle-hint">
+                                <kbd>V</kbd> Video &nbsp; <kbd>C</kbd> Camera &nbsp; <kbd>F</kbd> Fullscreen
+                            </div>
+                        </div>
+                        <!-- MJPEG Stream -->
+                        <img class="feed-img hidden" id="feedImg" alt="Live Detection Feed" draggable="false">
+                        <!-- Detection overlay -->
+                        <div class="det-overlays hidden" id="detOverlays"></div>
+                    </div>
+
+                    <!-- Side Panel -->
+                    <div class="monitor-sidebar">
+                        <!-- Mode Tabs -->
+                        <div class="mode-tabs">
+                            <button class="mode-tab active" data-mode="video" id="tabVideo">
+                                <span class="material-symbols-outlined">movie</span>
+                                <span>Video</span>
+                            </button>
+                            <button class="mode-tab" data-mode="webcam" id="tabWebcam">
+                                <span class="material-symbols-outlined">videocam</span>
+                                <span>Camera</span>
+                            </button>
+                        </div>
+
+                        <!-- Video Controls -->
+                        <div class="ctrl-panel" id="ctrlVideo">
+                            <label class="upload-zone" id="uploadZone">
+                                <input type="file" id="videoInput" accept="video/mp4,video/avi,video/quicktime,video/x-matroska" class="sr-only">
+                                <span class="material-symbols-outlined">upload_file</span>
+                                <span class="uz-title">Chọn hoặc kéo thả video</span>
+                                <span class="uz-sub">MP4, AVI, MOV, MKV · Tối đa 200MB</span>
+                            </label>
+                            <div class="file-selected hidden" id="fileSelected">
+                                <span class="material-symbols-outlined">movie</span>
+                                <span id="selectedFileName">video.mp4</span>
+                            </div>
+                            <!-- Nút Xử Lý (khi chưa stream) -->
+                            <button class="btn-primary w-full" id="btnProcessVid" disabled>
+                                <span class="material-symbols-outlined">play_arrow</span>
+                                <span>Xử Lý Video</span>
+                            </button>
+                            <!-- Nút Dừng Video (khi đang stream — luồng riêng biệt) -->
+                            <button class="btn-danger w-full hidden" id="btnStopVideo">
+                                <span class="material-symbols-outlined">stop_circle</span>
+                                <span>Dừng Video</span>
+                            </button>
+                        </div>
+
+                        <!-- Webcam Controls -->
+                        <div class="ctrl-panel hidden" id="ctrlWebcam">
+                            <!-- Nút Bật Camera (khi chưa stream) -->
+                            <button class="btn-primary w-full" id="btnStartCam">
+                                <span class="material-symbols-outlined">videocam</span>
+                                <span>Bật Camera</span>
+                            </button>
+                            <!-- Nút Dừng Camera (khi đang stream — luồng riêng biệt) -->
+                            <button class="btn-danger w-full hidden" id="btnStopCam">
+                                <span class="material-symbols-outlined">stop_circle</span>
+                                <span>Dừng Camera</span>
+                            </button>
+                        </div>
+
+                        <!-- Live Metrics -->
+                        <div class="live-metrics">
+                            <div class="lm-item">
+                                <div class="lm-val lm-fire" id="lmFire">0</div>
+                                <div class="lm-label">Vùng Lửa</div>
+                            </div>
+                            <div class="lm-item">
+                                <div class="lm-val lm-smoke" id="lmSmoke">0</div>
+                                <div class="lm-label">Vùng Khói</div>
+                            </div>
+                            <div class="lm-item">
+                                <div class="lm-val" id="lmAlerts">0</div>
+                                <div class="lm-label">Cảnh Báo</div>
+                            </div>
+                        </div>
+
+                        <!-- Alert Ticker (phiên giám sát hiện tại) -->
+                        <div class="alert-ticker-card">
+                            <div class="ticker-header">
+                                <span class="material-symbols-outlined">notifications_active</span>
+                                <span>Cảnh Báo Phiên Này</span>
+                            </div>
+                            <div class="ticker-list" id="tickerList">
+                                <div class="ticker-empty">Chưa có cảnh báo trong phiên này</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- System Log (moved to bottom of Monitor page) -->
+                <div class="log-section">
+                    <div class="log-header">
+                        <button class="log-toggle-btn" id="logToggle" aria-label="Thu gọn/Mở rộng log">
+                            <span class="material-symbols-outlined">terminal</span>
+                            <span>System Log</span>
+                            <span class="material-symbols-outlined log-chevron" id="logChevron">expand_more</span>
+                        </button>
+                        <div class="log-filters" role="tablist">
+                            <button class="lf active" data-filter="all">All</button>
+
+                            <button class="lf" data-filter="sys">System</button>
+                            <button class="lf" data-filter="detect">Detection</button>
+                            <button class="lf" data-filter="alert">Alert</button>
+                            <button class="lf" data-filter="error">Error</button>
+                        </div>
+                        <div class="log-right-actions">
+                            <span class="log-count" id="logCount">0 entries</span>
+                            <button class="btn-icon-sm" id="btnLogScroll" title="Auto-scroll" aria-label="Toggle auto-scroll">
+                                <span class="material-symbols-outlined">vertical_align_bottom</span>
+                            </button>
+                            <button class="btn-icon-sm" id="btnLogClear" title="Xóa log" aria-label="Clear log">
+                                <span class="material-symbols-outlined">delete_sweep</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="log-body" id="logBody">
+                        <div class="log-scroll" id="logScroll" role="log" aria-live="polite"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══ PAGE: HISTORY ═══ -->
+            <div class="page" id="pageHistory" data-page="history">
+                <div class="page-header">
+                    <div class="page-title-wrap">
+                        <span class="material-symbols-outlined page-icon">history</span>
+                        <div>
+                            <h1 class="page-title">Lịch Sử Cảnh Báo</h1>
+                            <p class="page-subtitle">Toàn bộ cảnh báo được lưu trong cơ sở dữ liệu</p>
+                        </div>
+                    </div>
+                    <div class="page-actions">
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="filter-bar">
+                    <div class="search-box">
+                        <span class="material-symbols-outlined">search</span>
+                        <input type="text" id="historySearch" placeholder="Tìm kiếm cảnh báo..." autocomplete="off">
+                    </div>
+                    <select class="filter-select" id="historyLevelFilter">
+                        <option value="all">Tất cả mức độ</option>
+                        <option value="warning">Cảnh giác (Khói)</option>
+                        <option value="critical">Nguy hiểm (Lửa)</option>
+                        <option value="emergency">Khẩn cấp (Lửa &amp; Khói)</option>
+                    </select>
+                    <button class="btn-icon" id="btnHistoryRefresh" title="Làm mới" aria-label="Làm mới">
+                        <span class="material-symbols-outlined">refresh</span>
+                    </button>
+                </div>
+
+                <!-- Alerts Table -->
+                <div class="table-card">
+                    <div class="table-info">
+                        <span id="historyTotal">0 cảnh báo</span>
+                        <!-- Toolbar multi-select: chỉ hiện khi giữ nút xóa -->
+                        <div class="table-info-actions hidden" id="multiSelectToolbar">
+                            <button class="ms-btn" onclick="History._toggleAll(true)" title="Chọn tất cả">Tất cả</button>
+                            <button class="ms-btn ms-btn-delete" id="btnDeleteSelected" onclick="History._deleteSelected()" disabled>Xóa</button>
+                            <button class="ms-btn ms-btn-cancel" onclick="History._exitMultiSelect()">Hủy</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="alerts-table" role="table">
+                            <thead>
+                                <tr>
+                                    <th class="col-check hidden"></th>
+                                    <th>Thời gian</th>
+                                    <th>Loại</th>
+                                    <th>Mức độ</th>
+                                    <th>Nội dung</th>
+                                    <th>Lửa</th>
+                                    <th>Khói</th>
+                                    <th>Ảnh</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTableBody">
+                                <tr>
+                                    <td colspan="8" class="table-empty">
+                                        <span class="material-symbols-outlined">notifications_none</span>
+                                        <span>Chưa có dữ liệu</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- Pagination -->
+                    <div class="pagination" id="historyPagination">
+                        <button class="page-btn" id="btnPrevPage" disabled>
+                            <span class="material-symbols-outlined">chevron_left</span>
+                        </button>
+                        <span class="page-info" id="pageInfo">Trang 1 / 1</span>
+                        <button class="page-btn" id="btnNextPage" disabled>
+                            <span class="material-symbols-outlined">chevron_right</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Alert Image Modal -->
+                <div class="modal-overlay hidden" id="imgModal">
+                    <div class="modal-box">
+                        <button class="modal-close" id="btnModalClose" aria-label="Đóng">
+                            <span class="material-symbols-outlined">close</span>
+                        </button>
+                        <img id="modalImg" alt="Alert image" src="">
+                        <div class="modal-caption" id="modalCaption"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══ PAGE: SETTINGS ═══ -->
+            <div class="page" id="pageSettings" data-page="settings">
+                <div class="page-header">
+                    <div class="page-title-wrap">
+                        <span class="material-symbols-outlined page-icon">settings</span>
+                        <div>
+                            <h1 class="page-title">Cài Đặt Hệ Thống</h1>
+                            <p class="page-subtitle">Cấu hình detection, Telegram và thông tin hệ thống</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-grid">
+                    <!-- Cài Đặt Detection -->
+                    <div class="settings-card">
+                        <div class="settings-card-header">
+                            <span class="material-symbols-outlined">tune</span>
+                            <span>Cài Đặt Detection</span>
+                        </div>
+                        <div class="settings-body">
+                            <div class="setting-item">
+                                <label class="setting-label">
+                                    <span>Ngưỡng Tin Cậy — Lửa</span>
+                                    <span class="setting-val" id="confFireValue">0.40</span>
+                                </label>
+                                <input type="range" class="custom-range" id="confFireSlider" min="0.1" max="0.95" step="0.05" value="0.4">
+                                <div class="range-labels"><span>Nhạy hơn</span><span>Chặt hơn</span></div>
+                            </div>
+                            <div class="setting-item">
+                                <label class="setting-label">
+                                    <span>Ngưỡng Tin Cậy — Khói</span>
+                                    <span class="setting-val" id="confSmokeValue">0.40</span>
+                                </label>
+                                <input type="range" class="custom-range" id="confSmokeSlider" min="0.1" max="0.95" step="0.05" value="0.4">
+                                <div class="range-labels"><span>Nhạy hơn</span><span>Chặt hơn</span></div>
+                            </div>
+                            <div class="setting-item">
+                                <label class="setting-label">
+                                    <span>Ngưỡng IoU (NMS)</span>
+                                    <span class="setting-val" id="iouValue">0.45</span>
+                                </label>
+                                <input type="range" class="custom-range" id="iouSlider" min="0.1" max="0.9" step="0.05" value="0.45">
+                                <div class="range-labels"><span>Gộp nhiều (Chặt)</span><span>Ít gộp hơn (Lỏng)</span></div>
+                            </div>
+                            <div class="setting-item">
+                                <label class="setting-label">
+                                    <span>Alert Cooldown</span>
+                                    <span class="setting-val" id="cooldownValue">30s</span>
+                                </label>
+                                <input type="range" class="custom-range" id="cooldownSlider" min="5" max="120" step="5" value="30">
+                                <div class="range-labels"><span>5s</span><span>120s</span></div>
+                            </div>
+                            <button class="btn-primary" id="btnSaveDetection">
+                                <span class="material-symbols-outlined">save</span>
+                                <span>Lưu Cài Đặt</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Cột phải: Cài Đặt Telegram -->
+                    <div class="settings-col-right">
+
+                    <!-- Cài Đặt Telegram -->
+                    <div class="settings-card">
+                        <div class="settings-card-header">
+                            <span class="material-symbols-outlined">send</span>
+                            <span>Cài Đặt Telegram</span>
+                            <span class="tg-status-dot" id="tgDot"></span>
+                        </div>
+                        <div class="settings-body">
+                            <div class="tg-status-row">
+                                <span class="tg-key">Trạng thái</span>
+                                <span class="tg-val" id="tgStatusText">Chưa cấu hình</span>
+                            </div>
+                            <div class="tg-status-row">
+                                <span class="tg-key">Cooldown</span>
+                                <span class="tg-val" id="tgCooldown">30s</span>
+                            </div>
+                            <div class="setting-item">
+                                <label class="setting-label" for="tgTokenInput">
+                                    <span>Bot Token</span>
+                                    <button type="button" class="tg-clear-btn hidden" id="btnClearTgToken" title="Xóa token đã lưu">Xóa token</button>
+                                </label>
+                                <div class="input-password-wrap">
+                                    <input type="text" id="tgTokenInput" class="settings-text-input"
+                                        placeholder="Nhập Bot Token từ @BotFather..."
+                                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                                        data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
+                                        aria-label="Telegram Bot Token">
+                                    <button type="button" class="tg-toggle-vis" id="btnToggleTgToken" title="Hiện / Ẩn Token" aria-label="Hiện hoặc ẩn Bot Token">
+                                        <span class="material-symbols-outlined">visibility</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="setting-item">
+                                <label class="setting-label" for="tgChatIdInput">
+                                    <span>Chat ID</span>
+                                </label>
+                                <input type="text" id="tgChatIdInput" class="settings-text-input"
+                                    placeholder="123456789"
+                                    autocomplete="off" spellcheck="false" aria-label="Telegram Chat ID">
+                                <p class="setting-hint">Lấy Token từ @BotFather và Chat ID từ @userinfobot.</p>
+                            </div>
+                            <button class="btn-primary w-full" id="btnSaveTelegram">
+                                <span class="material-symbols-outlined">save</span>
+                                <span>Lưu Cấu Hình Telegram</span>
+                            </button>
+                            <button class="btn-secondary w-full" id="btnTestTg">
+                                <span class="material-symbols-outlined">bolt</span>
+                                <span>Test Kết Nối Telegram</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    </div><!-- /settings-col-right -->
+
+                </div><!-- /settings-grid -->
+            </div><!-- /pageSettings -->
+        </div><!-- /pages -->
+    </div><!-- /app-layout -->
+
+
+
+
+
+    <!-- ═══════════ TOAST CONTAINER ═══════════ -->
+    <div class="toast-wrap" id="toastWrap" aria-live="assertive"></div>
+
+    <!-- Khởi tạo kích hoạt trang tức thì 0ms (ngăn triệt để lỗi nhảy trang khi F5 / Ctrl + F5) -->
+    <script>
+        (function() {
+            try {
+                var hash = (window.location.hash || '').replace('#', '').trim().toLowerCase();
+                var valid = ['dashboard', 'monitor', 'history', 'settings'];
+                var target = (valid.indexOf(hash) !== -1 ? hash : null) || localStorage.getItem('firewatch_active_page') || 'dashboard';
+                if (valid.indexOf(target) === -1) target = 'dashboard';
+                var nav = document.querySelector('.nav-item[data-page="' + target + '"]');
+                if (nav) { nav.classList.add('active'); nav.setAttribute('aria-selected', 'true'); }
+                var pg = document.querySelector('.page[data-page="' + target + '"]');
+                if (pg) { pg.classList.add('active'); }
+            } catch(e) {}
+        })();
+    </script>
+
+    <!-- Scripts -->
+    <script src="js/websocket.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>
